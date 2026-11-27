@@ -1,0 +1,52 @@
+erDiagram
+    OBRAS ||--|| ACOMPANHAMENTOS : "possui"
+    OBRAS ||--o{ OBRA_GENERO : "classificada em"
+    GENEROS ||--o{ OBRA_GENERO : "classifica"
+    ACOMPANHAMENTOS ||--o{ REGISTROS_DIARIO : "tem"
+    ACOMPANHAMENTOS ||--o| AVALIACOES : "recebe"
+
+    OBRAS {
+        INT id_obra PK
+        VARCHAR titulo "NOT NULL"
+        ENUM tipo "livro, filme, serie"
+        VARCHAR autor_diretor_criador
+        SMALLINT ano_lancamento
+        TEXT descricao
+        VARCHAR capa_url
+        DATETIME data_cadastro
+        DATETIME excluido_em "NULL = fora da lixeira"
+    }
+    GENEROS {
+        INT id_genero PK
+        VARCHAR nome UK
+    }
+    OBRA_GENERO {
+        INT id_obra PK, FK
+        INT id_genero PK, FK
+    }
+    ACOMPANHAMENTOS {
+        INT id_acompanhamento PK
+        INT id_obra FK, UK
+        ENUM status "5 status"
+        DATE data_inicio
+        DATE data_conclusao "só se concluido"
+        INT progresso_atual
+        INT progresso_total
+        VARCHAR unidade_progresso
+        BOOLEAN favorito "DEFAULT FALSE"
+    }
+    REGISTROS_DIARIO {
+        INT id_registro PK
+        INT id_acompanhamento FK
+        ENUM tipo_registro "anotacao, reflexao, frase"
+        TEXT conteudo "NOT NULL"
+        VARCHAR referencia "obrigatória p/ frase"
+        DATETIME data_registro
+    }
+    AVALIACOES {
+        INT id_avaliacao PK
+        INT id_acompanhamento FK, UK
+        DECIMAL nota "0 a 10"
+        TEXT resenha_final
+        DATETIME data_avaliacao
+    }

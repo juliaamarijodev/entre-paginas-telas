@@ -1,0 +1,31 @@
+:root {
+  /* Base — sala de cinema */
+  --cor-fundo: #191514;          /* sala escura */
+  --cor-superficie: #261F1D;     /* cards, formulários */
+  --cor-cabecalho: #0F0C0B;      /* header e faixa de película */
+  --cor-borda: #3A302C;
+
+  /* Texto — página de livro */
+  --cor-texto: #F1E6D2;          /* página creme */
+  --cor-texto-suave: #A89A88;    /* autor, datas, legendas */
+
+  /* Destaques — cinema */
+  --cor-destaque: #B3282D;       /* poltrona de veludo: botões principais */
+  --cor-destaque-texto: #EC7A7E; /* vermelho para TEXTO e links */
+  --cor-dourado: #D9B45A;        /* letreiro: favoritos, nota, logo */
+
+  /* Status das obras (fundo / texto) */
+  --status-quero-fundo: #3A302C;     --status-quero-texto: #CFC3B0;
+  --status-andamento-fundo: #4F1C1E; --status-andamento-texto: #F2B8B9;
+  --status-concluido-fundo: #4A3D1F; --status-concluido-texto: #F0D78F;
+  --status-pausado-fundo: #2B3440;   --status-pausado-texto: #B9C7D8;
+  --status-abandonado-fundo: #2E2A28;--status-abandonado-texto: #A89A88;
+
+  /* Mensagens (RNF06) */
+  --msg-sucesso-fundo: #1E3325; --msg-sucesso-texto: #9FD8AC;
+  --msg-erro-fundo: #3A1517;    --msg-erro-texto: #FFA8A0;
+
+  /* Fontes */
+  --fonte-titulo: 'Playfair Display', Georgia, serif;
+  --fonte-texto: 'Inter', Arial, sans-serif;
+}
