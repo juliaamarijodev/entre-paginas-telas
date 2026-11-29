@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lixeira · Entre Páginas e Telas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="cabecalho">
+    <div class="pelicula" aria-hidden="true"></div>
+    <div class="cabecalho__conteudo">
+      <a href="index.html" class="logo">Entre Páginas e Telas</a>
+      <nav aria-label="Navegação principal">
+        <ul class="menu">
+          <li><a href="index.html">Início</a></li>
+          <li><a href="biblioteca.html">Biblioteca</a></li>
+          <li><a href="diario.html">Diário</a></li>
+          <li><a href="favoritas.html">Favoritas</a></li>
+          <li><a href="lixeira.html" aria-current="page">Lixeira</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="topo-pagina">
+      <h1>Lixeira</h1>
+    </div>
+
+    <p class="texto-suave">Obras ficam aqui por 30 dias, com diário e avaliação preservados. Depois disso, são excluídas definitivamente.</p>
+
+    <div id="mensagem" class="mensagem" role="status" aria-live="polite" hidden></div>
+
+    <p id="lixeira-vazia" class="vazio" hidden>A lixeira está vazia.</p>
+
+    <!-- RF24 a RF26. Item de exemplo. -->
+    <ul id="lista-lixeira" class="lista-lixeira">
+      <li class="item-lixeira">
+        <div>
+          <span class="etiqueta">Filme</span>
+          <p class="item-lixeira__titulo">Velozes e Furiosos 9</p>
+          <p class="texto-suave sem-margem">Excluída em 22/11/2026 · <strong>23 dias</strong> para exclusão definitiva</p>
+        </div>
+        <div class="item-lixeira__acoes">
+          <button type="button" class="botao botao--pequeno">Restaurar</button>
+          <button type="button" class="botao botao--pequeno botao--perigo">Excluir definitivamente</button>
+        </div>
+      </li>
+    </ul>
+  </main>
+
+  <footer class="rodape">
+    Entre Páginas e Telas · Projeto pessoal 2026
+  </footer>
+
+  <!-- Modelo de item da lixeira -->
+  <template id="template-item-lixeira">
+    <li class="item-lixeira">
+      <div>
+        <span class="etiqueta" data-campo="tipo"></span>
+        <p class="item-lixeira__titulo" data-campo="titulo"></p>
+        <p class="texto-suave sem-margem" data-campo="prazo"></p>
+      </div>
+      <div class="item-lixeira__acoes">
+        <button type="button" class="botao botao--pequeno" data-acao="restaurar">Restaurar</button>
+        <button type="button" class="botao botao--pequeno botao--perigo" data-acao="excluir">Excluir definitivamente</button>
+      </div>
+    </li>
+  </template>
+
+  <!-- Confirmação da exclusão definitiva (RF26) -->
+  <dialog id="dialogo-confirmacao" class="dialogo" aria-labelledby="dialogo-titulo">
+    <form method="dialog">
+      <h2 id="dialogo-titulo">Excluir definitivamente?</h2>
+      <p class="texto-suave">A obra, o diário e a avaliação serão apagados para sempre. Não dá para desfazer.</p>
+      <div class="dialogo__acoes">
+        <button value="cancelar" class="botao">Cancelar</button>
+        <button value="confirmar" class="botao botao--principal">Excluir</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- <script src="js/lixeira.js" defer></script> -->
+</body>
+</html>
