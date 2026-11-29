@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detalhes da obra · Entre Páginas e Telas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="cabecalho">
+    <div class="pelicula" aria-hidden="true"></div>
+    <div class="cabecalho__conteudo">
+      <a href="index.html" class="logo">Entre Páginas e Telas</a>
+      <nav aria-label="Navegação principal">
+        <ul class="menu">
+          <li><a href="index.html">Início</a></li>
+          <li><a href="biblioteca.html" aria-current="page">Biblioteca</a></li>
+          <li><a href="diario.html">Diário</a></li>
+          <li><a href="favoritas.html">Favoritas</a></li>
+          <li><a href="lixeira.html">Lixeira</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <p><a href="biblioteca.html">← Voltar para a biblioteca</a></p>
+
+    <div id="mensagem" class="mensagem" role="status" aria-live="polite" hidden></div>
+
+    <!-- Dados da obra (RF03). O id da obra vem da URL: obra.html?id=1 -->
+    <section class="obra-cabecalho" aria-labelledby="obra-titulo">
+      <!-- Se a obra não tiver capa_url, o JS pode esconder esta imagem -->
+      <img id="obra-capa" class="obra-capa" alt="" hidden>
+      <div class="obra-info">
+        <span id="obra-tipo" class="etiqueta">Livro</span>
+        <h1 id="obra-titulo">Dom Casmurro</h1>
+        <p id="obra-meta" class="obra-meta">Machado de Assis · 1899</p>
+        <ul id="obra-generos" class="obra-generos" aria-label="Gêneros">
+          <li>Clássico</li>
+          <li>Romance</li>
+        </ul>
+        <p id="obra-descricao">Bentinho relembra sua história com Capitu.</p>
+        <div class="obra-acoes">
+          <!-- Favorito independente da avaliação (RF28) -->
+          <button type="button" id="botao-favorito" class="botao botao--favorito" aria-pressed="true">
+            <span class="estrela" aria-hidden="true">★</span>
+            <span id="texto-favorito">Favorita</span>
+          </button>
+          <a id="link-editar" href="obra-form.html?id=1" class="botao">Editar</a>
+          <button type="button" id="botao-lixeira" class="botao botao--perigo">Enviar para a lixeira</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="detalhes-colunas">
+      <div>
+        <!-- Acompanhamento (RF08 a RF10) -->
+        <section class="painel" aria-labelledby="titulo-acompanhamento">
+          <h2 id="titulo-acompanhamento">Acompanhamento</h2>
+          <form id="form-acompanhamento" novalidate>
+            <div class="campo">
+              <label for="status">Status</label>
+              <select id="status" name="status">
+                <option value="quero_consumir">Quero consumir</option>
+                <option value="em_andamento">Em andamento</option>
+                <option value="concluido" selected>Concluído</option>
+                <option value="pausado">Pausado</option>
+                <option value="abandonado">Abandonado</option>
+              </select>
+            </div>
+            <div class="grupo-campos">
+              <div class="campo">
+                <label for="data-inicio">Início</label>
+                <input type="date" id="data-inicio" name="data_inicio" value="2026-09-03">
+              </div>
+              <div class="campo">
+                <label for="data-conclusao">Conclusão</label>
+                <!-- Preenchida pelo sistema ao concluir (RN13) -->
+                <input type="date" id="data-conclusao" name="data_conclusao" value="2026-09-25" readonly>
+              </div>
+            </div>
+
+            <!-- Progresso é opcional (RN08) -->
+            <fieldset class="campo">
+              <legend>Progresso (opcional)</legend>
+              <div class="grupo-campos">
+                <div class="campo">
+                  <label for="progresso-atual">Atual</label>
+                  <input type="number" id="progresso-atual" name="progresso_atual" min="0" value="256">
+                </div>
+                <div class="campo">
+                  <label for="progresso-total">Total</label>
+                  <input type="number" id="progresso-total" name="progresso_total" min="0" value="256">
+                </div>
+              </div>
+              <div class="campo">
+                <label for="unidade-progresso">Unidade</label>
+                <select id="unidade-progresso" name="unidade_progresso">
+                  <option value="">Não acompanhar</option>
+                  <option value="pagina" selected>Páginas</option>
+                  <option value="episodio">Episódios</option>
+                  <option value="minuto">Minutos</option>
+                </select>
+              </div>
+              <progress id="barra-progresso" class="barra-progresso" max="256" value="256">100%</progress>
+            </fieldset>
+
+            <div class="acoes-formulario">
+              <button type="submit" class="botao botao--principal">Salvar acompanhamento</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Avaliação (RF18 a RF20, RF27): só para obras concluídas (RN09) -->
+        <section class="painel" aria-labelledby="titulo-avaliacao">
+          <h2 id="titulo-avaliacao">Avaliação</h2>
+
+          <!-- Mostrar quando o status NÃO for Concluído -->
+          <p id="avaliacao-indisponivel" class="texto-suave" hidden>
+            A avaliação fica disponível quando a obra estiver concluída.
+          </p>
+
+          <!-- Mostrar quando já existir avaliação -->
+          <div id="avaliacao-exibicao">
+            <p class="nota-final"><span id="avaliacao-nota">9,5</span> <small>/ 10</small></p>
+            <p id="avaliacao-resenha">Releria. A ambiguidade é o ponto, e funciona até hoje.</p>
+            <div class="acoes-formulario">
+              <button type="button" id="botao-editar-avaliacao" class="botao botao--pequeno">Editar</button>
+              <button type="button" id="botao-excluir-avaliacao" class="botao botao--pequeno botao--perigo">Excluir avaliação</button>
+            </div>
+          </div>
+
+          <!-- Mostrar quando a obra estiver concluída e sem avaliação, ou ao clicar em Editar -->
+          <form id="form-avaliacao" hidden novalidate>
+            <div class="campo campo--obrigatorio">
+              <label for="nota">Nota (0 a 10)</label>
+              <input type="number" id="nota" name="nota" min="0" max="10" step="0.1" required>
+              <span class="erro-campo" id="erro-nota" hidden></span>
+            </div>
+            <div class="campo">
+              <label for="resenha">Resenha (opcional)</label>
+              <textarea id="resenha" name="resenha_final" placeholder="O que ficou dessa obra para você?"></textarea>
+            </div>
+            <div class="acoes-formulario">
+              <button type="submit" class="botao botao--principal">Salvar avaliação</button>
+              <button type="button" id="botao-cancelar-avaliacao" class="botao">Cancelar</button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <!-- Diário da obra (RF11 a RF16) -->
+      <section class="painel" aria-labelledby="titulo-diario">
+        <h2 id="titulo-diario">Diário</h2>
+
+        <form id="form-registro" novalidate>
+          <fieldset class="campo">
+            <legend>Tipo de registro</legend>
+            <div class="opcoes">
+              <label><input type="radio" name="tipo_registro" value="anotacao" checked> Anotação</label>
+              <label><input type="radio" name="tipo_registro" value="reflexao"> Reflexão</label>
+              <label><input type="radio" name="tipo_registro" value="frase"> Frase favorita</label>
+            </div>
+          </fieldset>
+          <div class="campo campo--obrigatorio">
+            <label for="conteudo">Texto</label>
+            <textarea id="conteudo" name="conteudo" required placeholder="O que você quer registrar?"></textarea>
+            <span class="erro-campo" id="erro-conteudo" hidden></span>
+          </div>
+          <!-- Referência obrigatória para frase (RN12). O JS pode adicionar
+               a classe campo--obrigatorio quando "Frase favorita" estiver marcada. -->
+          <div class="campo" id="campo-referencia">
+            <label for="referencia">Referência</label>
+            <input type="text" id="referencia" name="referencia" maxlength="150" placeholder="Página, capítulo, episódio ou momento">
+            <span class="erro-campo" id="erro-referencia" hidden></span>
+          </div>
+          <div class="acoes-formulario">
+            <button type="submit" class="botao botao--principal">Adicionar ao diário</button>
+          </div>
+        </form>
+
+        <h3 class="titulo-secao">Registros</h3>
+        <p id="registros-vazio" class="vazio" hidden>Nenhum registro ainda. Comece pelo que você está sentindo agora.</p>
+
+        <!-- Do mais recente para o mais antigo (RN07). Itens de exemplo. -->
+        <ol id="lista-registros" class="lista-registros" reversed>
+          <li class="registro registro--reflexao">
+            <div class="registro__topo">
+              <span class="etiqueta">Reflexão</span>
+              <time class="registro__data" datetime="2026-09-25T23:10">25/09/2026 · 23:10</time>
+            </div>
+            <p class="registro__conteudo">Fiquei pensando em quanto dá para confiar num narrador que é parte interessada.</p>
+            <div class="registro__acoes">
+              <button type="button" class="botao botao--pequeno">Editar</button>
+              <button type="button" class="botao botao--pequeno botao--perigo">Excluir</button>
+            </div>
+          </li>
+          <li class="registro registro--frase">
+            <div class="registro__topo">
+              <span class="etiqueta">Frase favorita</span>
+              <time class="registro__data" datetime="2026-09-10T22:30">10/09/2026 · 22:30</time>
+            </div>
+            <p class="registro__conteudo">"Olhos de ressaca."</p>
+            <p class="registro__referencia">Cap. XXXII</p>
+            <div class="registro__acoes">
+              <button type="button" class="botao botao--pequeno">Editar</button>
+              <button type="button" class="botao botao--pequeno botao--perigo">Excluir</button>
+            </div>
+          </li>
+          <li class="registro registro--anotacao">
+            <div class="registro__topo">
+              <span class="etiqueta">Anotação</span>
+              <time class="registro__data" datetime="2026-09-03T21:00">03/09/2026 · 21:00</time>
+            </div>
+            <p class="registro__conteudo">Comecei. O narrador avisa logo que vai contar a história do jeito dele.</p>
+            <p class="registro__referencia">Cap. I</p>
+            <div class="registro__acoes">
+              <button type="button" class="botao botao--pequeno">Editar</button>
+              <button type="button" class="botao botao--pequeno botao--perigo">Excluir</button>
+            </div>
+          </li>
+        </ol>
+      </section>
+    </div>
+  </main>
+
+  <footer class="rodape">
+    Entre Páginas e Telas · Projeto pessoal 2026
+  </footer>
+
+  <!-- Modelo de registro do diário -->
+  <template id="template-registro">
+    <li class="registro">
+      <div class="registro__topo">
+        <span class="etiqueta" data-campo="tipo"></span>
+        <time class="registro__data" data-campo="data"></time>
+      </div>
+      <p class="registro__conteudo" data-campo="conteudo"></p>
+      <p class="registro__referencia" data-campo="referencia"></p>
+      <div class="registro__acoes">
+        <button type="button" class="botao botao--pequeno" data-acao="editar">Editar</button>
+        <button type="button" class="botao botao--pequeno botao--perigo" data-acao="excluir">Excluir</button>
+      </div>
+    </li>
+  </template>
+
+  <!-- Confirmação de exclusão (RF05, RF16, RF27). Uso no JS:
+       dialogo.showModal(); ao fechar, dialogo.returnValue === 'confirmar' -->
+  <dialog id="dialogo-confirmacao" class="dialogo" aria-labelledby="dialogo-titulo">
+    <form method="dialog">
+      <h2 id="dialogo-titulo">Enviar para a lixeira?</h2>
+      <p id="dialogo-texto" class="texto-suave">Você poderá restaurar esta obra por até 30 dias.</p>
+      <div class="dialogo__acoes">
+        <button value="cancelar" class="botao">Cancelar</button>
+        <button value="confirmar" class="botao botao--principal">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- <script src="js/obra.js" defer></script> -->
+</body>
+</html>
