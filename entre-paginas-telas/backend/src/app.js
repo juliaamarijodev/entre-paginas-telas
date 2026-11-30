@@ -3,7 +3,8 @@ const path = require('path');
 
 const { rotaNaoEncontrada, tratarErros } = require('./middlewares/erros');
 // TODO: importar aqui os arquivos de rotas conforme forem criados, ex.:
-// const generosRoutes = require('./routes/generos.routes');
+
+ const generosRoutes = require('./routes/generos.routes');
 
 const app = express();
 
@@ -13,8 +14,9 @@ app.use(express.json());
 // Express, então Front e API ficam no mesmo endereço e não há problema de CORS.
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
-// TODO: registrar as rotas aqui, ex.:
-// app.use('/api/generos', generosRoutes);
+//TODO: registrar as rotas aqui, ex.:
+
+ app.use('/api/generos', generosRoutes);
 
 app.use('/api', rotaNaoEncontrada);
 app.use(tratarErros);
