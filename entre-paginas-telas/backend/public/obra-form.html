@@ -96,6 +96,23 @@
         <span class="erro-campo" id="erro-capa" hidden></span>
       </div>
 
+            <div class="grupo-campos">
+        <div class="campo">
+          <label for="unidade">Unidade de progresso</label>
+          <select id="unidade" name="unidade_progresso">
+            <option value="">Não acompanhar</option>
+            <option value="pagina">Páginas</option>
+            <option value="episodio">Episódios</option>
+            <option value="minuto">Minutos</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="total">Total (páginas, episódios ou minutos)</label>
+          <input type="number" id="total" name="progresso_total" min="0" step="1">
+        </div>
+      </div>
+
+
       <!-- Só no cadastro: na edição, o status muda pela tela de detalhes -->
       <div class="campo" id="campo-status-inicial">
         <label for="status-inicial">Status inicial</label>
@@ -119,6 +136,6 @@
     Entre Páginas e Telas · Projeto pessoal 2026
   </footer>
 
-  <!-- <script src="js/obra-form.js" defer></script> -->
+  <script src="js/obra-form.js" defer></script> 
 </body>
 </html>
