@@ -1,8 +1,9 @@
 const express = require('express');
-const obrasController = require('../controllers/obras.controller');  // caminho até o controller
+const obrasController = require('../controllers/obras.controller');
 
 const router = express.Router();
 
-router.get('/', obrasController.listar);  // qual função do controller atende essa rota?
+router.get('/', obrasController.listar);
+router.post('/', obrasController.cadastrar);
 
 module.exports = router;
