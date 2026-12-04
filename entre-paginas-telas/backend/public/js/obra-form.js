@@ -2,6 +2,9 @@ const form = document.querySelector('#form-obra');
 const mensagem = document.querySelector('#mensagem');
 const listaGeneros = document.querySelector('#lista-generos');
 
+// Se a URL for obra-form.html?id=5, estamos editando a obra 5
+const idEdicao = new URLSearchParams(window.location.search).get('id');
+
 // Cada campo da API aponta para o aviso de erro dele na tela
 const AVISOS = {
   titulo: '#erro-titulo',
@@ -59,6 +62,36 @@ async function carregarGeneros() {
   }
 }
 
+// Edição: busca a obra e preenche o formulário
+async function carregarObra() {
+  try {
+    const resposta = await fetch(`/api/obras/${idEdicao}`);
+    if (resposta.status === 404) {
+      form.hidden = true;
+      mostrarMensagem('erro', 'Obra não encontrada.');
+      return;
+    }
+    if (!resposta.ok) throw new Error('Erro ao buscar a obra');
+    const obra = await resposta.json();
+
+    form.elements.titulo.value = obra.titulo;
+    form.elements.tipo.value = obra.tipo;
+    form.elements.autor_diretor_criador.value = obra.autor_diretor_criador ?? '';
+    form.elements.ano_lancamento.value = obra.ano_lancamento ?? '';
+    form.elements.descricao.value = obra.descricao ?? '';
+    form.elements.capa_url.value = obra.capa_url ?? '';
+    form.elements.progresso_total.value = obra.progresso_total ?? '';
+    form.elements.unidade_progresso.value = obra.unidade_progresso ?? '';
+
+    for (const caixa of form.querySelectorAll('input[name="generos"]')) {
+      caixa.checked = obra.generos.includes(Number(caixa.value));
+    }
+  } catch (erro) {
+    console.error(erro);
+    mostrarMensagem('erro', 'Não foi possível carregar a obra. Tente novamente.');
+  }
+}
+
 form.addEventListener('submit', async (evento) => {
   evento.preventDefault();   // impede o navegador de recarregar a página
   limparAvisos();
@@ -77,9 +110,13 @@ form.addEventListener('submit', async (evento) => {
     generos: dados.getAll('generos'),
   };
 
+  // Editando: PUT em /api/obras/5. Cadastrando: POST em /api/obras
+  const metodo = idEdicao ? 'PUT' : 'POST';
+  const endereco = idEdicao ? `/api/obras/${idEdicao}` : '/api/obras';
+
   try {
-    const resposta = await fetch('/api/obras', {
-      method: 'POST',
+    const resposta = await fetch(endereco, {
+      method: metodo,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(corpo),
     });
@@ -97,4 +134,17 @@ form.addEventListener('submit', async (evento) => {
   }
 });
 
-carregarGeneros();
+// Ordem importa: os gêneros precisam existir na tela antes de marcar os da obra
+async function iniciar() {
+  await carregarGeneros();
+
+  if (idEdicao) {
+    document.querySelector('#titulo-formulario').textContent = 'Editar obra';
+    document.title = 'Editar obra · Entre Páginas e Telas';
+    // O status não se altera aqui: muda na tela de detalhes
+    document.querySelector('#campo-status-inicial').hidden = true;
+    await carregarObra();
+  }
+}
+
+iniciar();

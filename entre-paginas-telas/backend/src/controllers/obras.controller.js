@@ -2,6 +2,7 @@ const { z } = require('zod');
 const obrasModel = require('../models/obras.model');
 const AppError = require('../utils/AppError');
 const { STATUS } = require('../utils/status');
+const { validarId } = require('../validators/comum');
 
 // ---------- Peças reutilizáveis ----------
 
@@ -45,16 +46,9 @@ const schemaObra = z.object({
   generos: z.array(z.coerce.number().int()).default([]),
 });
 
-// ---------- Funções da rota ----------
-
-async function listar(req, res) {
-  const obras = await obrasModel.listar();
-  res.json(obras);
-}
-
-async function cadastrar(req, res) {
-  const resultado = schemaObra.safeParse(req.body ?? {});
-
+// Confere o corpo da requisição; se estiver errado, lança erro 400
+function validarObra(corpo) {
+  const resultado = schemaObra.safeParse(corpo ?? {});
   if (!resultado.success) {
     const problemas = resultado.error.issues;
     throw new AppError(
@@ -63,9 +57,35 @@ async function cadastrar(req, res) {
       problemas.map((p) => ({ campo: p.path.join('.'), mensagem: p.message }))
     );
   }
+  return resultado.data;
+}
 
-  const idNovo = await obrasModel.cadastrar(resultado.data);
+// ---------- Funções da rota ----------
+
+async function listar(req, res) {
+  const obras = await obrasModel.listar();
+  res.json(obras);
+}
+
+async function buscar(req, res) {
+  const id = validarId(req.params.id);
+  const obra = await obrasModel.buscarPorId(id);
+  if (!obra) throw new AppError(404, 'Obra não encontrada.');
+  res.json(obra);
+}
+
+async function cadastrar(req, res) {
+  const dados = validarObra(req.body);
+  const idNovo = await obrasModel.cadastrar(dados);
   res.status(201).json({ id_obra: idNovo });
 }
 
-module.exports = { listar, cadastrar };
+async function atualizar(req, res) {
+  const id = validarId(req.params.id);
+  const dados = validarObra(req.body);
+  const encontrou = await obrasModel.atualizar(id, dados);
+  if (!encontrou) throw new AppError(404, 'Obra não encontrada.');
+  res.json({ id_obra: id });
+}
+
+module.exports = { listar, buscar, cadastrar, atualizar };
