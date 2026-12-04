@@ -5,16 +5,30 @@ const id = new URLSearchParams(window.location.search).get('id');
 
 const mensagem = document.querySelector('#mensagem');
 
+let todosGeneros = [];   // lista completa de gêneros (id + nome)
+let obraAtual = null;    // dados da obra que está na tela
+
+function mostrarMensagem(tipo, texto) {
+  mensagem.textContent = texto;
+  mensagem.className = `mensagem mensagem--${tipo}`;
+  mensagem.hidden = false;
+  mensagem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
 // Mostra o erro e esconde o resto da página
 function mostrarErro(texto) {
-  mensagem.textContent = texto;
-  mensagem.className = 'mensagem mensagem--erro';
-  mensagem.hidden = false;
+  mostrarMensagem('erro', texto);
   document.querySelector('.obra-cabecalho').hidden = true;
   document.querySelector('.detalhes-colunas').hidden = true;
 }
 
-function preencher(obra, todosGeneros) {
+function mostrarFavorito(ehFavorita) {
+  document.querySelector('#botao-favorito').setAttribute('aria-pressed', String(ehFavorita));
+  document.querySelector('#texto-favorito').textContent = ehFavorita ? 'Favorita' : 'Marcar como favorita';
+}
+
+function preencher(obra) {
+  obraAtual = obra;
   document.title = `${obra.titulo} · Entre Páginas e Telas`;
 
   // Cabeçalho da obra
@@ -48,11 +62,7 @@ function preencher(obra, todosGeneros) {
     capa.hidden = false;
   }
 
-  // Favorito
-  const ehFavorita = obra.favorito === 1;
-  document.querySelector('#botao-favorito').setAttribute('aria-pressed', String(ehFavorita));
-  document.querySelector('#texto-favorito').textContent = ehFavorita ? 'Favorita' : 'Marcar como favorita';
-
+  mostrarFavorito(obra.favorito === 1);
   document.querySelector('#link-editar').href = `obra-form.html?id=${obra.id_obra}`;
 
   // Acompanhamento
@@ -98,13 +108,69 @@ async function carregarObra() {
     }
     if (!respostaObra.ok || !respostaGeneros.ok) throw new Error('Erro ao buscar dados');
 
-    const obra = await respostaObra.json();
-    const generos = await respostaGeneros.json();
-    preencher(obra, generos);
+    todosGeneros = await respostaGeneros.json();
+    preencher(await respostaObra.json());
   } catch (erro) {
     console.error(erro);
     mostrarErro('Não foi possível carregar a obra. Tente novamente.');
   }
 }
+
+// ---------- Ações ----------
+
+// Clique em "Favorita": marca ou desmarca
+document.querySelector('#botao-favorito').addEventListener('click', async () => {
+  const novoValor = obraAtual.favorito !== 1;
+
+  try {
+    const resposta = await fetch(`/api/obras/${id}/favorito`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ favorito: novoValor }),
+    });
+    if (!resposta.ok) throw new Error('Erro ao atualizar favorito');
+
+    obraAtual.favorito = novoValor ? 1 : 0;
+    mostrarFavorito(novoValor);
+  } catch (erro) {
+    console.error(erro);
+    mostrarMensagem('erro', 'Não foi possível atualizar o favorito. Tente novamente.');
+  }
+});
+
+// Botão "Salvar acompanhamento": status, data de início e progresso
+document.querySelector('#form-acompanhamento').addEventListener('submit', async (evento) => {
+  evento.preventDefault();
+  mensagem.hidden = true;
+
+  const dados = new FormData(evento.target);
+  const corpo = {
+    status: dados.get('status'),
+    data_inicio: dados.get('data_inicio'),
+    progresso_atual: dados.get('progresso_atual'),
+    progresso_total: dados.get('progresso_total'),
+    unidade_progresso: dados.get('unidade_progresso'),
+  };
+
+  try {
+    const resposta = await fetch(`/api/obras/${id}/acompanhamento`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(corpo),
+    });
+    const resultado = await resposta.json();
+
+    if (!resposta.ok) {
+      mostrarMensagem('erro', resultado.erro || 'Não foi possível salvar o acompanhamento.');
+      return;
+    }
+
+    preencher(resultado);   // a API devolve a obra atualizada, com as datas calculadas
+    mostrarMensagem('sucesso', 'Acompanhamento salvo.');
+  } catch (erro) {
+    console.error(erro);
+    mostrarMensagem('erro', 'Não foi possível salvar. Confira se o servidor está ligado.');
+  }
+});
 
 carregarObra();
