@@ -2,6 +2,7 @@ const express = require('express');
 const obrasController = require('../controllers/obras.controller');
 const acompanhamentosController = require('../controllers/acompanhamentos.controller');
 const registrosController = require('../controllers/registros.controller');
+const avaliacoesController = require('../controllers/avaliacoes.controller');
 
 const router = express.Router();
 
@@ -15,5 +16,9 @@ router.put('/:id/favorito', acompanhamentosController.definirFavorito);
 
 router.get('/:id/registros', registrosController.listarPorObra);
 router.post('/:id/registros', registrosController.criar);
+
+router.get('/:id/avaliacao', avaliacoesController.buscar);
+router.put('/:id/avaliacao', avaliacoesController.salvar);
+router.delete('/:id/avaliacao', avaliacoesController.excluir);
 
 module.exports = router;

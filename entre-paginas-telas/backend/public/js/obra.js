@@ -13,6 +13,12 @@ const registrosVazio = document.querySelector('#registros-vazio');
 const formRegistro = document.querySelector('#form-registro');
 const campoReferencia = document.querySelector('#campo-referencia');
 
+const avaliacaoExibicao = document.querySelector('#avaliacao-exibicao');
+const avaliacaoIndisponivel = document.querySelector('#avaliacao-indisponivel');
+const formAvaliacao = document.querySelector('#form-avaliacao');
+const botaoEditarAvaliacao = document.querySelector('#botao-editar-avaliacao');
+const avisoNota = document.querySelector('#erro-nota');
+
 // Cada campo da API aponta para o aviso de erro dele na tela
 const AVISOS_REGISTRO = {
   conteudo: '#erro-conteudo',
@@ -23,6 +29,8 @@ let todosGeneros = [];       // lista completa de gêneros (id + nome)
 let obraAtual = null;        // dados da obra que está na tela
 let registros = [];          // registros do diário da obra
 let registroEmEdicao = null; // registro que está sendo editado (ou null)
+let avaliacao;               // undefined = ainda não carregou; null = obra sem avaliação
+let editandoAvaliacao = false;
 
 // ---------- Utilitários ----------
 
@@ -120,9 +128,8 @@ function preencher(obra) {
     barra.hidden = true;
   }
 
-  // Avaliação ainda não está ligada à API: tiramos o exemplo
-  document.querySelector('#avaliacao-exibicao').hidden = true;
-  document.querySelector('#avaliacao-indisponivel').hidden = obra.status === 'concluido';
+  // O status pode ter mudado, então a avaliação precisa ser redesenhada
+  desenharAvaliacao();
 }
 
 async function carregarObra() {
@@ -147,11 +154,142 @@ async function carregarObra() {
     todosGeneros = await respostaGeneros.json();
     preencher(await respostaObra.json());
     await carregarRegistros();
+    await carregarAvaliacao();
   } catch (erro) {
     console.error(erro);
     mostrarErro('Não foi possível carregar a obra. Tente novamente.');
   }
 }
+
+// ---------- Avaliação ----------
+
+// 9.5 vira "9,5" e 8 vira "8,0"
+function formatarNota(nota) {
+  return nota.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+function limparAvisoNota() {
+  avisoNota.textContent = '';
+  avisoNota.hidden = true;
+}
+
+// Decide o que aparece na seção: o aviso, a avaliação ou o formulário
+function desenharAvaliacao() {
+  if (avaliacao === undefined) return; // ainda não carregou
+
+  const concluida = obraAtual.status === 'concluido';
+  if (!concluida) editandoAvaliacao = false;
+
+  // Avaliação salva
+  avaliacaoExibicao.hidden = avaliacao === null || editandoAvaliacao;
+  if (avaliacao !== null) {
+    document.querySelector('#avaliacao-nota').textContent = formatarNota(avaliacao.nota);
+
+    const resenha = document.querySelector('#avaliacao-resenha');
+    resenha.textContent = avaliacao.resenha_final ?? '';
+    resenha.hidden = !avaliacao.resenha_final;
+  }
+
+  // Só dá para editar enquanto a obra estiver concluída
+  botaoEditarAvaliacao.hidden = !concluida;
+
+  // Formulário: obra concluída e sem avaliação, ou clicou em Editar
+  formAvaliacao.hidden = !(concluida && (editandoAvaliacao || avaliacao === null));
+
+  // Aviso: obra não concluída e sem avaliação
+  avaliacaoIndisponivel.hidden = concluida || avaliacao !== null;
+}
+
+async function carregarAvaliacao() {
+  try {
+    const resposta = await fetch(`/api/obras/${id}/avaliacao`);
+    if (!resposta.ok) throw new Error('Erro ao buscar avaliação');
+    avaliacao = await resposta.json(); // null se a obra não tiver avaliação
+    desenharAvaliacao();
+  } catch (erro) {
+    console.error(erro);
+    mostrarMensagem('erro', 'Não foi possível carregar a avaliação. Tente novamente.');
+  }
+}
+
+botaoEditarAvaliacao.addEventListener('click', () => {
+  editandoAvaliacao = true;
+  formAvaliacao.elements.nota.value = avaliacao.nota;
+  formAvaliacao.elements.resenha_final.value = avaliacao.resenha_final ?? '';
+  limparAvisoNota();
+  desenharAvaliacao();
+  formAvaliacao.elements.nota.focus();
+});
+
+document.querySelector('#botao-cancelar-avaliacao').addEventListener('click', () => {
+  editandoAvaliacao = false;
+  formAvaliacao.reset();
+  limparAvisoNota();
+  desenharAvaliacao();
+});
+
+// Salvar avaliação (cria ou edita)
+formAvaliacao.addEventListener('submit', async (evento) => {
+  evento.preventDefault();
+  mensagem.hidden = true;
+  limparAvisoNota();
+
+  const dados = new FormData(formAvaliacao);
+  const corpo = {
+    nota: dados.get('nota'),
+    resenha_final: dados.get('resenha_final'),
+  };
+
+  try {
+    const resposta = await fetch(`/api/obras/${id}/avaliacao`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(corpo),
+    });
+    const resultado = await resposta.json();
+
+    if (!resposta.ok) {
+      mostrarMensagem('erro', resultado.erro || 'Não foi possível salvar a avaliação.');
+      const problema = (resultado.detalhes ?? []).find((p) => p.campo === 'nota');
+      if (problema) {
+        avisoNota.textContent = problema.mensagem;
+        avisoNota.hidden = false;
+      }
+      return;
+    }
+
+    avaliacao = resultado;
+    editandoAvaliacao = false;
+    formAvaliacao.reset();
+    desenharAvaliacao();
+    mostrarMensagem('sucesso', 'Avaliação salva.');
+  } catch (erro) {
+    console.error(erro);
+    mostrarMensagem('erro', 'Não foi possível salvar. Confira se o servidor está ligado.');
+  }
+});
+
+document.querySelector('#botao-excluir-avaliacao').addEventListener('click', async () => {
+  const confirmou = await confirmar(
+    'Excluir avaliação?',
+    'A nota e a resenha serão apagadas. A obra continua na biblioteca e a favorita não muda.'
+  );
+  if (!confirmou) return;
+
+  try {
+    const resposta = await fetch(`/api/obras/${id}/avaliacao`, { method: 'DELETE' });
+    if (!resposta.ok) throw new Error('Erro ao excluir avaliação');
+
+    avaliacao = null;
+    editandoAvaliacao = false;
+    formAvaliacao.reset();
+    desenharAvaliacao();
+    mostrarMensagem('sucesso', 'Avaliação excluída.');
+  } catch (erro) {
+    console.error(erro);
+    mostrarMensagem('erro', 'Não foi possível excluir a avaliação. Tente novamente.');
+  }
+});
 
 // ---------- Diário ----------
 
