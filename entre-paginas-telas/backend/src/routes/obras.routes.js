@@ -1,6 +1,7 @@
 const express = require('express');
 const obrasController = require('../controllers/obras.controller');
 const acompanhamentosController = require('../controllers/acompanhamentos.controller');
+const registrosController = require('../controllers/registros.controller');
 
 const router = express.Router();
 
@@ -11,5 +12,8 @@ router.put('/:id', obrasController.atualizar);
 
 router.put('/:id/acompanhamento', acompanhamentosController.atualizar);
 router.put('/:id/favorito', acompanhamentosController.definirFavorito);
+
+router.get('/:id/registros', registrosController.listarPorObra);
+router.post('/:id/registros', registrosController.criar);
 
 module.exports = router;

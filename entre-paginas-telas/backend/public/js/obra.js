@@ -1,12 +1,30 @@
 const NOMES_TIPO = { livro: 'Livro', filme: 'Filme', serie: 'Série' };
+const NOMES_REGISTRO = { anotacao: 'Anotação', reflexao: 'Reflexão', frase: 'Frase favorita' };
 
 // O id vem da URL: obra.html?id=5
 const id = new URLSearchParams(window.location.search).get('id');
 
 const mensagem = document.querySelector('#mensagem');
+const dialogo = document.querySelector('#dialogo-confirmacao');
 
-let todosGeneros = [];   // lista completa de gêneros (id + nome)
-let obraAtual = null;    // dados da obra que está na tela
+const listaRegistros = document.querySelector('#lista-registros');
+const templateRegistro = document.querySelector('#template-registro');
+const registrosVazio = document.querySelector('#registros-vazio');
+const formRegistro = document.querySelector('#form-registro');
+const campoReferencia = document.querySelector('#campo-referencia');
+
+// Cada campo da API aponta para o aviso de erro dele na tela
+const AVISOS_REGISTRO = {
+  conteudo: '#erro-conteudo',
+  referencia: '#erro-referencia',
+};
+
+let todosGeneros = [];       // lista completa de gêneros (id + nome)
+let obraAtual = null;        // dados da obra que está na tela
+let registros = [];          // registros do diário da obra
+let registroEmEdicao = null; // registro que está sendo editado (ou null)
+
+// ---------- Utilitários ----------
 
 function mostrarMensagem(tipo, texto) {
   mensagem.textContent = texto;
@@ -22,16 +40,36 @@ function mostrarErro(texto) {
   document.querySelector('.detalhes-colunas').hidden = true;
 }
 
+// Abre o diálogo de confirmação. Devolve true se a pessoa confirmou.
+function confirmar(titulo, texto) {
+  document.querySelector('#dialogo-titulo').textContent = titulo;
+  document.querySelector('#dialogo-texto').textContent = texto;
+  dialogo.returnValue = '';
+
+  return new Promise((resolver) => {
+    dialogo.addEventListener('close', () => resolver(dialogo.returnValue === 'confirmar'), { once: true });
+    dialogo.showModal();
+  });
+}
+
+// '2026-09-25 23:10:00' vira '25/09/2026 · 23:10' (sem converter fuso)
+function formatarDataHora(texto) {
+  const [data, hora] = texto.split(' ');
+  const [ano, mes, dia] = data.split('-');
+  return `${dia}/${mes}/${ano} · ${hora.slice(0, 5)}`;
+}
+
 function mostrarFavorito(ehFavorita) {
   document.querySelector('#botao-favorito').setAttribute('aria-pressed', String(ehFavorita));
   document.querySelector('#texto-favorito').textContent = ehFavorita ? 'Favorita' : 'Marcar como favorita';
 }
 
+// ---------- Dados da obra ----------
+
 function preencher(obra) {
   obraAtual = obra;
   document.title = `${obra.titulo} · Entre Páginas e Telas`;
 
-  // Cabeçalho da obra
   document.querySelector('#obra-tipo').textContent = NOMES_TIPO[obra.tipo];
   document.querySelector('#obra-titulo').textContent = obra.titulo;
 
@@ -82,11 +120,9 @@ function preencher(obra) {
     barra.hidden = true;
   }
 
-  // Avaliação e diário ainda não estão ligados à API: tiramos os exemplos
+  // Avaliação ainda não está ligada à API: tiramos o exemplo
   document.querySelector('#avaliacao-exibicao').hidden = true;
   document.querySelector('#avaliacao-indisponivel').hidden = obra.status === 'concluido';
-  document.querySelector('#lista-registros').innerHTML = '';
-  document.querySelector('#registros-vazio').hidden = false;
 }
 
 async function carregarObra() {
@@ -110,13 +146,188 @@ async function carregarObra() {
 
     todosGeneros = await respostaGeneros.json();
     preencher(await respostaObra.json());
+    await carregarRegistros();
   } catch (erro) {
     console.error(erro);
     mostrarErro('Não foi possível carregar a obra. Tente novamente.');
   }
 }
 
-// ---------- Ações ----------
+// ---------- Diário ----------
+
+function desenharRegistros() {
+  listaRegistros.innerHTML = '';
+
+  for (const registro of registros) {
+    const item = templateRegistro.content.cloneNode(true);
+
+    const li = item.querySelector('li');
+    li.dataset.id = registro.id_registro;
+    li.classList.add(`registro--${registro.tipo_registro}`);
+
+    item.querySelector('[data-campo="tipo"]').textContent = NOMES_REGISTRO[registro.tipo_registro];
+
+    const data = item.querySelector('[data-campo="data"]');
+    data.textContent = formatarDataHora(registro.data_registro);
+    data.dateTime = registro.data_registro.replace(' ', 'T');
+
+    item.querySelector('[data-campo="conteudo"]').textContent =
+      registro.tipo_registro === 'frase' ? `“${registro.conteudo}”` : registro.conteudo;
+
+    const referencia = item.querySelector('[data-campo="referencia"]');
+    referencia.textContent = registro.referencia ?? '';
+    referencia.hidden = !registro.referencia;
+
+    listaRegistros.appendChild(item);
+  }
+
+  registrosVazio.hidden = registros.length > 0;
+}
+
+async function carregarRegistros() {
+  try {
+    const resposta = await fetch(`/api/obras/${id}/registros`);
+    if (!resposta.ok) throw new Error('Erro ao buscar registros');
+    registros = await resposta.json();
+    desenharRegistros();
+  } catch (erro) {
+    console.error(erro);
+    mostrarMensagem('erro', 'Não foi possível carregar o diário. Tente novamente.');
+  }
+}
+
+// Botão "Cancelar edição": criado aqui, ao lado do botão de salvar
+const botaoSalvarRegistro = formRegistro.querySelector('button[type="submit"]');
+const botaoCancelarEdicao = document.createElement('button');
+botaoCancelarEdicao.type = 'button';
+botaoCancelarEdicao.className = 'botao';
+botaoCancelarEdicao.textContent = 'Cancelar edição';
+botaoCancelarEdicao.hidden = true;
+botaoSalvarRegistro.after(botaoCancelarEdicao);
+
+// A referência é obrigatória só para frases (RN12)
+function atualizarObrigatoriedadeReferencia() {
+  const ehFrase = formRegistro.elements.tipo_registro.value === 'frase';
+  campoReferencia.classList.toggle('campo--obrigatorio', ehFrase);
+}
+
+function limparAvisosRegistro() {
+  for (const seletor of Object.values(AVISOS_REGISTRO)) {
+    const aviso = document.querySelector(seletor);
+    aviso.textContent = '';
+    aviso.hidden = true;
+  }
+}
+
+function mostrarErrosRegistro(resposta) {
+  mostrarMensagem('erro', resposta.erro || 'Não foi possível salvar o registro.');
+  for (const problema of resposta.detalhes ?? []) {
+    const seletor = AVISOS_REGISTRO[problema.campo];
+    if (!seletor) continue;
+    const aviso = document.querySelector(seletor);
+    aviso.textContent = problema.mensagem;
+    aviso.hidden = false;
+  }
+}
+
+function sairDoModoEdicao() {
+  registroEmEdicao = null;
+  formRegistro.reset();
+  botaoSalvarRegistro.textContent = 'Adicionar ao diário';
+  botaoCancelarEdicao.hidden = true;
+  limparAvisosRegistro();
+  atualizarObrigatoriedadeReferencia();
+}
+
+function iniciarEdicao(registro) {
+  registroEmEdicao = registro;
+  formRegistro.elements.tipo_registro.value = registro.tipo_registro;
+  formRegistro.elements.conteudo.value = registro.conteudo;
+  formRegistro.elements.referencia.value = registro.referencia ?? '';
+  botaoSalvarRegistro.textContent = 'Salvar alterações';
+  botaoCancelarEdicao.hidden = false;
+  atualizarObrigatoriedadeReferencia();
+
+  formRegistro.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  formRegistro.elements.conteudo.focus();
+}
+
+formRegistro.addEventListener('change', (evento) => {
+  if (evento.target.name === 'tipo_registro') atualizarObrigatoriedadeReferencia();
+});
+
+botaoCancelarEdicao.addEventListener('click', sairDoModoEdicao);
+
+// Adicionar ou salvar alterações
+formRegistro.addEventListener('submit', async (evento) => {
+  evento.preventDefault();
+  mensagem.hidden = true;
+  limparAvisosRegistro();
+
+  const dados = new FormData(formRegistro);
+  const corpo = {
+    tipo_registro: dados.get('tipo_registro'),
+    conteudo: dados.get('conteudo'),
+    referencia: dados.get('referencia'),
+  };
+
+  const editando = registroEmEdicao !== null;
+  const endereco = editando
+    ? `/api/registros/${registroEmEdicao.id_registro}`
+    : `/api/obras/${id}/registros`;
+
+  try {
+    const resposta = await fetch(endereco, {
+      method: editando ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(corpo),
+    });
+    const resultado = await resposta.json();
+
+    if (!resposta.ok) {
+      mostrarErrosRegistro(resultado);
+      return;
+    }
+
+    sairDoModoEdicao();
+    await carregarRegistros();
+  } catch (erro) {
+    console.error(erro);
+    mostrarMensagem('erro', 'Não foi possível salvar. Confira se o servidor está ligado.');
+  }
+});
+
+// Cliques em "Editar" e "Excluir" de cada registro
+listaRegistros.addEventListener('click', async (evento) => {
+  const botao = evento.target.closest('button[data-acao]');
+  if (!botao) return;
+
+  const idRegistro = Number(botao.closest('li').dataset.id);
+  const registro = registros.find((r) => r.id_registro === idRegistro);
+
+  if (botao.dataset.acao === 'editar') {
+    iniciarEdicao(registro);
+    return;
+  }
+
+  if (botao.dataset.acao === 'excluir') {
+    const confirmou = await confirmar('Excluir registro?', 'Este registro será apagado para sempre.');
+    if (!confirmou) return;
+
+    try {
+      const resposta = await fetch(`/api/registros/${idRegistro}`, { method: 'DELETE' });
+      if (!resposta.ok) throw new Error('Erro ao excluir registro');
+
+      if (registroEmEdicao?.id_registro === idRegistro) sairDoModoEdicao();
+      await carregarRegistros();
+    } catch (erro) {
+      console.error(erro);
+      mostrarMensagem('erro', 'Não foi possível excluir o registro. Tente novamente.');
+    }
+  }
+});
+
+// ---------- Favorito e acompanhamento ----------
 
 // Clique em "Favorita": marca ou desmarca
 document.querySelector('#botao-favorito').addEventListener('click', async () => {
