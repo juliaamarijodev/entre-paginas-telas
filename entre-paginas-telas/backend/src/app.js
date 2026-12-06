@@ -4,6 +4,7 @@ const path = require('path');
 const obrasRoutes = require('./routes/obras.routes');
 const registrosRoutes = require('./routes/registros.routes');
 const generosRoutes = require('./routes/generos.routes');
+const lixeiraRoutes = require('./routes/lixeira.routes');
 const { rotaNaoEncontrada, tratarErros } = require('./middlewares/erros');
 
 const app = express();
@@ -16,6 +17,7 @@ app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use('/api/obras', obrasRoutes);
 app.use('/api/registros', registrosRoutes);
 app.use('/api/generos', generosRoutes);
+app.use('/api/lixeira', lixeiraRoutes);
 
 app.use('/api', rotaNaoEncontrada);
 app.use(tratarErros);

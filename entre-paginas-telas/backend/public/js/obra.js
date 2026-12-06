@@ -522,4 +522,26 @@ document.querySelector('#form-acompanhamento').addEventListener('submit', async 
   }
 });
 
+
+
+// ---------- Lixeira ----------
+
+document.querySelector('#botao-lixeira').addEventListener('click', async () => {
+  const confirmou = await confirmar(
+    'Enviar para a lixeira?',
+    'Você poderá restaurar esta obra por até 30 dias.'
+  );
+  if (!confirmou) return;
+
+  try {
+    const resposta = await fetch(`/api/obras/${id}`, { method: 'DELETE' });
+    if (!resposta.ok) throw new Error('Erro ao enviar para a lixeira');
+
+    window.location.href = 'biblioteca.html';
+  } catch (erro) {
+    console.error(erro);
+    mostrarMensagem('erro', 'Não foi possível enviar a obra para a lixeira. Tente novamente.');
+  }
+});
+
 carregarObra();
