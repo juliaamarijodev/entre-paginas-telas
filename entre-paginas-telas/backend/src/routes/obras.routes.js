@@ -1,12 +1,13 @@
 const express = require('express');
 const obrasController = require('../controllers/obras.controller');
+const bibliotecaController = require('../controllers/biblioteca.controller');
 const acompanhamentosController = require('../controllers/acompanhamentos.controller');
 const registrosController = require('../controllers/registros.controller');
 const avaliacoesController = require('../controllers/avaliacoes.controller');
 
 const router = express.Router();
 
-router.get('/', obrasController.listar);
+router.get('/', bibliotecaController.listar);
 router.get('/:id', obrasController.buscar);
 router.post('/', obrasController.cadastrar);
 router.put('/:id', obrasController.atualizar);
