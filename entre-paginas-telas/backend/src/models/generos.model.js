@@ -1,8 +1,8 @@
-const pool = require('../config/db');
+const prisma = require('../config/prisma');
 
+// Todos os gêneros em ordem alfabética
 async function listar() {
-  const [linhas] = await pool.query('SELECT id_genero, nome FROM generos ORDER BY nome');  // o SELECT dos gêneros, em ordem alfabética
-  return linhas;
+  return prisma.genero.findMany({ orderBy: { nome: 'asc' } });
 }
 
 module.exports = { listar };
