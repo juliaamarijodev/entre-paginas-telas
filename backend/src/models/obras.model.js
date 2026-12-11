@@ -1,153 +1,124 @@
-const pool = require('../config/db');
-
+const prisma = require('../config/prisma');
+const AppError = require('../utils/AppError');
 const { aplicarRegrasDeStatus } = require('../utils/status');
+const { dataHora, soData, paraData } = require('../utils/datas');
 
-async function listar() {
-const [linhas] = await pool.query(`SELECT
-    o.id_obra, o.titulo, o.tipo, o.autor_diretor_criador,
-    o.ano_lancamento, o.data_cadastro,
-    a.status, a.favorito, a.progresso_atual, a.progresso_total, a.unidade_progresso
-    FROM obras o
-    JOIN acompanhamentos a ON o.id_obra = a.id_obra
-    WHERE o.excluido_em IS NULL
-    ORDER BY o.data_cadastro DESC`);  // o SELECT das obras, com JOIN na tabela de acompanhamentos, em ordem decrescente de data de cadastro
-    return linhas;
-    }
+// Confere se todos os gêneros escolhidos existem
+async function conferirGeneros(ids) {
+  if (ids.length === 0) return;
+  const existentes = await prisma.genero.count({ where: { id_genero: { in: ids } } });
+  if (existentes !== ids.length) {
+    throw new AppError(400, 'Algum dos gêneros escolhidos não existe.');
+  }
+}
 
+// Busca uma obra (que não esteja na lixeira) com acompanhamento e gêneros.
+// Devolve tudo junto, num objeto só, que é o formato que o front usa.
+async function buscarPorId(idObra) {
+  // include: traz as tabelas ligadas na mesma consulta
+  const obra = await prisma.obra.findFirst({
+    where: { id_obra: idObra, excluido_em: null },
+    include: { acompanhamento: true, generos: true },
+  });
+  if (!obra) return null;
+
+  const { acompanhamento } = obra;
+
+  return {
+    id_obra: obra.id_obra,
+    titulo: obra.titulo,
+    tipo: obra.tipo,
+    autor_diretor_criador: obra.autor_diretor_criador,
+    ano_lancamento: obra.ano_lancamento,
+    descricao: obra.descricao,
+    capa_url: obra.capa_url,
+    data_cadastro: dataHora(obra.data_cadastro),
+    status: acompanhamento.status,
+    data_inicio: soData(acompanhamento.data_inicio),
+    data_conclusao: soData(acompanhamento.data_conclusao),
+    progresso_atual: acompanhamento.progresso_atual,
+    progresso_total: acompanhamento.progresso_total,
+    unidade_progresso: acompanhamento.unidade_progresso,
+    favorito: acompanhamento.favorito ? 1 : 0,
+    generos: obra.generos.map((g) => g.id_genero),
+  };
+}
+
+// Cadastra a obra, os gêneros e o acompanhamento de uma vez só.
 async function cadastrar(dados) {
-  const conexao = await pool.getConnection();
-  try {
-    await conexao.beginTransaction();
+  await conferirGeneros(dados.generos);
 
-    const [resultado] = await conexao.query(
-      `INSERT INTO obras (titulo, tipo, autor_diretor_criador, ano_lancamento, descricao, capa_url)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [
-        dados.titulo,
-        dados.tipo,
-        dados.autor_diretor_criador ?? null,
-        dados.ano_lancamento ?? null,
-        dados.descricao ?? null,
-        dados.capa_url ?? null,
-      ]
-    );
-    const idNovo = resultado.insertId;
+  // RN13: as datas dependem do status inicial
+  const datas = aplicarRegrasDeStatus(dados.status, {});
 
-    const status = dados.status || 'quero_consumir';
-    const datas = aplicarRegrasDeStatus(status);
-    // concluído sem data de início: o CHECK compara as duas datas, então a de início fica igual à de conclusão
-    if (status === 'concluido' && !datas.data_inicio) {
-      datas.data_inicio = datas.data_conclusao;
-    }
+  const obra = await prisma.obra.create({
+    data: {
+      titulo: dados.titulo,
+      tipo: dados.tipo,
+      autor_diretor_criador: dados.autor_diretor_criador,
+      ano_lancamento: dados.ano_lancamento,
+      descricao: dados.descricao,
+      capa_url: dados.capa_url,
+      generos: { create: dados.generos.map((id_genero) => ({ id_genero })) },
+      acompanhamento: {
+        create: {
+          status: dados.status,
+          data_inicio: paraData(datas.data_inicio),
+          data_conclusao: paraData(datas.data_conclusao),
+          progresso_total: dados.progresso_total,
+          unidade_progresso: dados.unidade_progresso,
+        },
+      },
+    },
+  });
 
-    await conexao.query(
-      `INSERT INTO acompanhamentos
-         (id_obra, status, data_inicio, data_conclusao, progresso_total, unidade_progresso)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [
-        idNovo,
-        status,
-        datas.data_inicio,
-        datas.data_conclusao,
-        dados.progresso_total ?? null,
-        dados.unidade_progresso ?? null,
-      ]
-    );
+  return buscarPorId(obra.id_obra);
+}
 
-    for (const idGenero of dados.generos ?? []) {
-      await conexao.query(
-        'INSERT INTO obra_genero (id_obra, id_genero) VALUES (?, ?)',
-        [idNovo, idGenero]
-      );
-    }
+// Edita os dados da obra, os gêneros e o total do progresso.
+// O status NÃO muda aqui (isso é na tela de detalhes). Devolve null se não achar.
+async function atualizar(idObra, dados) {
+  const atual = await prisma.obra.findFirst({
+    where: { id_obra: idObra, excluido_em: null },
+    include: { acompanhamento: true },
+  });
+  if (!atual) return null;
 
-    await conexao.commit();
-    return idNovo;
-  } catch (erro) {
-    await conexao.rollback();
-    throw erro;
-  } finally {
-    conexao.release();
+  const progressoAtual = atual.acompanhamento.progresso_atual;
+  if (dados.progresso_total !== null && progressoAtual !== null && progressoAtual > dados.progresso_total) {
+    throw new AppError(400, 'O total do progresso não pode ser menor que o progresso atual.');
   }
+
+  await conferirGeneros(dados.generos);
+
+  // Tudo ou nada: se uma operação falhar, nenhuma é salva
+  await prisma.$transaction([
+    prisma.obra.update({
+      where: { id_obra: idObra },
+      data: {
+        titulo: dados.titulo,
+        tipo: dados.tipo,
+        autor_diretor_criador: dados.autor_diretor_criador,
+        ano_lancamento: dados.ano_lancamento,
+        descricao: dados.descricao,
+        capa_url: dados.capa_url,
+      },
+    }),
+    prisma.acompanhamento.update({
+      where: { id_obra: idObra },
+      data: {
+        progresso_total: dados.progresso_total,
+        unidade_progresso: dados.unidade_progresso,
+      },
+    }),
+    // Refaz a lista de gêneros: apaga os antigos e grava os novos
+    prisma.obraGenero.deleteMany({ where: { id_obra: idObra } }),
+    prisma.obraGenero.createMany({
+      data: dados.generos.map((id_genero) => ({ id_obra: idObra, id_genero })),
+    }),
+  ]);
+
+  return buscarPorId(idObra);
 }
 
-
-// Busca uma obra (fora da lixeira) com os dados do acompanhamento e a lista de gêneros
-async function buscarPorId(id) {
-  const [linhas] = await pool.query(
-    `SELECT
-       o.id_obra, o.titulo, o.tipo, o.autor_diretor_criador, o.ano_lancamento,
-       o.descricao, o.capa_url, o.data_cadastro,
-       a.status, a.data_inicio, a.data_conclusao, a.favorito,
-       a.progresso_atual, a.progresso_total, a.unidade_progresso
-     FROM obras o
-     JOIN acompanhamentos a ON o.id_obra = a.id_obra
-     WHERE o.id_obra = ? AND o.excluido_em IS NULL`,
-    [id]
-  );
-  if (linhas.length === 0) return null;
-
-  const [generos] = await pool.query(
-    'SELECT id_genero FROM obra_genero WHERE id_obra = ?',
-    [id]
-  );
-  return { ...linhas[0], generos: generos.map((g) => g.id_genero) };
-}
-
-// Atualiza os dados da obra, o total de progresso e os gêneros (transação).
-// Devolve false se a obra não existir ou estiver na lixeira.
-async function atualizar(id, dados) {
-  const conexao = await pool.getConnection();
-  try {
-    await conexao.beginTransaction();
-
-    const [existe] = await conexao.query(
-      'SELECT id_obra FROM obras WHERE id_obra = ? AND excluido_em IS NULL',
-      [id]
-    );
-    if (existe.length === 0) {
-      await conexao.rollback();
-      return false;
-    }
-
-    await conexao.query(
-      `UPDATE obras
-       SET titulo = ?, tipo = ?, autor_diretor_criador = ?, ano_lancamento = ?,
-           descricao = ?, capa_url = ?
-       WHERE id_obra = ?`,
-      [
-        dados.titulo,
-        dados.tipo,
-        dados.autor_diretor_criador ?? null,
-        dados.ano_lancamento ?? null,
-        dados.descricao ?? null,
-        dados.capa_url ?? null,
-        id,
-      ]
-    );
-
-    // O status NÃO muda aqui: ele é alterado na tela de detalhes
-    await conexao.query(
-      'UPDATE acompanhamentos SET progresso_total = ?, unidade_progresso = ? WHERE id_obra = ?',
-      [dados.progresso_total ?? null, dados.unidade_progresso ?? null, id]
-    );
-
-    // Gêneros: apaga os antigos e grava os novos
-    await conexao.query('DELETE FROM obra_genero WHERE id_obra = ?', [id]);
-    for (const idGenero of dados.generos ?? []) {
-      await conexao.query(
-        'INSERT INTO obra_genero (id_obra, id_genero) VALUES (?, ?)',
-        [id, idGenero]
-      );
-    }
-
-    await conexao.commit();
-    return true;
-  } catch (erro) {
-    await conexao.rollback();
-    throw erro;
-  } finally {
-    conexao.release();
-  }
-}
-module.exports = { listar, cadastrar, buscarPorId, atualizar };
+module.exports = { buscarPorId, cadastrar, atualizar };
