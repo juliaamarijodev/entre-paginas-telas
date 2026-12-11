@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Minha biblioteca · Entre Páginas e Telas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="cabecalho">
+    <div class="pelicula" aria-hidden="true"></div>
+    <div class="cabecalho__conteudo">
+      <a href="index.html" class="logo">Entre Páginas e Telas</a>
+      <nav aria-label="Navegação principal">
+        <ul class="menu">
+          <li><a href="index.html">Início</a></li>
+          <li><a href="biblioteca.html" aria-current="page">Biblioteca</a></li>
+          <li><a href="diario.html">Diário</a></li>
+          <li><a href="favoritas.html">Favoritas</a></li>
+          <li><a href="lixeira.html">Lixeira</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="topo-pagina">
+      <h1>Minha biblioteca</h1>
+      <a href="obra-form.html" class="botao botao--principal">+ Nova obra</a>
+    </div>
+
+    <!-- Mensagens de sucesso/erro (RNF06). O JS preenche, troca a classe
+         para mensagem--sucesso ou mensagem--erro e remove o hidden. -->
+    <div id="mensagem" class="mensagem" role="status" aria-live="polite" hidden></div>
+
+    <!-- Busca e filtros (RF06 e RF07). Os "value" são iguais aos do banco. -->
+    <form id="form-filtros" class="filtros" role="search">
+      <div class="campo">
+        <label for="busca">Buscar</label>
+        <input type="search" id="busca" name="busca" placeholder="Título ou autor">
+      </div>
+      <div class="campo">
+        <label for="filtro-tipo">Tipo</label>
+        <select id="filtro-tipo" name="tipo">
+          <option value="">Todos</option>
+          <option value="livro">Livros</option>
+          <option value="filme">Filmes</option>
+          <option value="serie">Séries</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label for="filtro-genero">Gênero</label>
+        <!-- As opções de gênero vêm de GET /api/generos -->
+        <select id="filtro-genero" name="genero">
+          <option value="">Todos</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label for="filtro-status">Status</label>
+        <select id="filtro-status" name="status">
+          <option value="">Todos</option>
+          <option value="quero_consumir">Quero consumir</option>
+          <option value="em_andamento">Em andamento</option>
+          <option value="concluido">Concluído</option>
+          <option value="pausado">Pausado</option>
+          <option value="abandonado">Abandonado</option>
+        </select>
+      </div>
+    </form>
+
+    <section aria-labelledby="titulo-lista">
+      <h2 id="titulo-lista" class="sr-only">Obras</h2>
+      <p class="resumo-lista texto-suave">
+        <span id="total-obras">6</span> obras ·
+        <label for="ordem">ordenar por</label>
+        <select id="ordem" name="ordem" class="select-compacto">
+          <option value="recentes">mais recentes</option>
+          <option value="antigas">mais antigas</option>
+          <option value="titulo">título (A–Z)</option>
+        </select>
+      </p>
+
+      <!-- Mostrar quando a lista vier vazia -->
+      <p id="lista-vazia" class="vazio" hidden>
+        Nenhuma obra encontrada. Que tal cadastrar a primeira?
+      </p>
+
+      <!-- O JS limpa esta div e cria um card para cada obra usando o template abaixo.
+           Os cards a seguir são só exemplos para visualizar o layout. -->
+      <div id="lista-obras" class="lista-obras">
+        <article class="card-obra">
+          <span class="etiqueta">Livro</span>
+          <h3 class="card-obra__titulo"><a href="obra.html?id=1">Dom Casmurro</a></h3>
+          <p class="card-obra__autor">Machado de Assis · 1899</p>
+          <div class="card-obra__rodape">
+            <span class="status status--concluido">Concluído</span>
+            <span>Nota 9,5</span>
+          </div>
+          <button type="button" class="botao-favorito" aria-pressed="true" aria-label="Remover dos favoritos">★</button>
+        </article>
+
+        <article class="card-obra">
+          <span class="etiqueta">Livro</span>
+          <h3 class="card-obra__titulo"><a href="obra.html?id=2">Duna</a></h3>
+          <p class="card-obra__autor">Frank Herbert · 1965</p>
+          <div class="card-obra__rodape">
+            <span class="status status--em_andamento">Em andamento</span>
+            <span>p. 312 de 680</span>
+          </div>
+          <button type="button" class="botao-favorito" aria-pressed="false" aria-label="Marcar como favorita">★</button>
+        </article>
+
+        <article class="card-obra">
+          <span class="etiqueta">Série</span>
+          <h3 class="card-obra__titulo"><a href="obra.html?id=4">Breaking Bad</a></h3>
+          <p class="card-obra__autor">Vince Gilligan · 2008</p>
+          <div class="card-obra__rodape">
+            <span class="status status--em_andamento">Em andamento</span>
+            <span>ep. 23 de 62</span>
+          </div>
+          <button type="button" class="botao-favorito" aria-pressed="false" aria-label="Marcar como favorita">★</button>
+        </article>
+
+        <article class="card-obra">
+          <span class="etiqueta">Filme</span>
+          <h3 class="card-obra__titulo"><a href="obra.html?id=6">Cidade de Deus</a></h3>
+          <p class="card-obra__autor">Fernando Meirelles · 2002</p>
+          <div class="card-obra__rodape">
+            <span class="status status--concluido">Concluído</span>
+          </div>
+          <button type="button" class="botao-favorito" aria-pressed="true" aria-label="Remover dos favoritos">★</button>
+        </article>
+
+        <article class="card-obra">
+          <span class="etiqueta">Série</span>
+          <h3 class="card-obra__titulo"><a href="obra.html?id=7">Dark</a></h3>
+          <p class="card-obra__autor">Baran bo Odar e Jantje Friese · 2017</p>
+          <div class="card-obra__rodape">
+            <span class="status status--pausado">Pausado</span>
+          </div>
+          <button type="button" class="botao-favorito" aria-pressed="false" aria-label="Marcar como favorita">★</button>
+        </article>
+
+        <article class="card-obra">
+          <span class="etiqueta">Livro</span>
+          <h3 class="card-obra__titulo"><a href="obra.html?id=5">Torto Arado</a></h3>
+          <p class="card-obra__autor">Itamar Vieira Junior · 2019</p>
+          <div class="card-obra__rodape">
+            <span class="status status--quero_consumir">Quero consumir</span>
+          </div>
+          <button type="button" class="botao-favorito" aria-pressed="false" aria-label="Marcar como favorita">★</button>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    Entre Páginas e Telas · Projeto pessoal 2026
+  </footer>
+
+  <!-- Modelo de card: o JS faz template.content.cloneNode(true),
+       preenche os campos marcados com data-campo e insere na lista. -->
+  <template id="template-card-obra">
+    <article class="card-obra">
+      <span class="etiqueta" data-campo="tipo"></span>
+      <h3 class="card-obra__titulo"><a data-campo="link"></a></h3>
+      <p class="card-obra__autor" data-campo="autor"></p>
+      <div class="card-obra__rodape">
+        <span class="status" data-campo="status"></span>
+        <span data-campo="extra"></span>
+      </div>
+      <button type="button" class="botao-favorito" data-campo="favorito" aria-pressed="false" aria-label="Marcar como favorita">★</button>
+    </article>
+  </template>
+
+   <script src="js/biblioteca.js" defer></script> 
+</body>
+</html>

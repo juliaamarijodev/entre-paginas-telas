@@ -1,0 +1,126 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum TipoObra {
+  livro
+  filme
+  serie
+}
+
+enum StatusObra {
+  quero_consumir
+  em_andamento
+  concluido
+  pausado
+  abandonado
+}
+
+enum TipoRegistro {
+  anotacao
+  reflexao
+  frase
+}
+
+// Livro, filme ou série. Quando vai para a lixeira, ganha a data em excluido_em.
+model Obra {
+  id_obra               Int       @id @default(autoincrement())
+  titulo                String    @db.VarChar(150)
+  tipo                  TipoObra
+  autor_diretor_criador String?   @db.VarChar(120)
+  ano_lancamento        Int?      @db.SmallInt
+  descricao             String?   @db.Text
+  capa_url              String?   @db.VarChar(500)
+  data_cadastro         DateTime  @default(now())
+  excluido_em           DateTime?
+
+  generos        ObraGenero[]
+  acompanhamento Acompanhamento?
+
+  @@index([titulo])
+  @@index([tipo])
+  @@index([excluido_em])
+  @@map("obras")
+}
+
+model Genero {
+  id_genero Int    @id @default(autoincrement())
+  nome      String @unique @db.VarChar(60)
+
+  obras ObraGenero[]
+
+  @@map("generos")
+}
+
+// Tabela de ligação: uma obra tem vários gêneros e um gênero está em várias obras
+model ObraGenero {
+  id_obra   Int
+  id_genero Int
+
+  obra   Obra   @relation(fields: [id_obra], references: [id_obra], onDelete: Cascade)
+  genero Genero @relation(fields: [id_genero], references: [id_genero], onDelete: Restrict)
+
+  @@id([id_obra, id_genero])
+  @@index([id_genero])
+  @@map("obra_genero")
+}
+
+// Status, datas, progresso e favorito (1 por obra)
+model Acompanhamento {
+  id_acompanhamento Int        @id @default(autoincrement())
+  id_obra           Int        @unique
+  status            StatusObra @default(quero_consumir)
+  data_inicio       DateTime?  @db.Date
+  data_conclusao    DateTime?  @db.Date
+  progresso_atual   Int?
+  progresso_total   Int?
+  unidade_progresso String?    @db.VarChar(20)
+  favorito          Boolean    @default(false)
+
+  obra      Obra             @relation(fields: [id_obra], references: [id_obra], onDelete: Cascade)
+  registros RegistroDiario[]
+  avaliacao Avaliacao?
+
+  @@index([status])
+  @@index([favorito])
+  @@map("acompanhamentos")
+}
+
+// Relação 1:N: um acompanhamento tem vários registros no diário
+model RegistroDiario {
+  id_registro       Int          @id @default(autoincrement())
+  id_acompanhamento Int
+  tipo_registro     TipoRegistro
+  conteudo          String       @db.Text
+  referencia        String?      @db.VarChar(150)
+  data_registro     DateTime     @default(now())
+
+  acompanhamento Acompanhamento @relation(fields: [id_acompanhamento], references: [id_acompanhamento], onDelete: Cascade)
+
+  @@index([id_acompanhamento, data_registro])
+  @@map("registros_diario")
+}
+
+// No máximo uma avaliação por acompanhamento
+model Avaliacao {
+  id_avaliacao      Int      @id @default(autoincrement())
+  id_acompanhamento Int      @unique
+  nota              Decimal  @db.Decimal(3, 1)
+  resenha_final     String?  @db.Text
+  data_avaliacao    DateTime @default(now())
+
+  acompanhamento Acompanhamento @relation(fields: [id_acompanhamento], references: [id_acompanhamento], onDelete: Cascade)
+
+  @@map("avaliacoes")
+}
