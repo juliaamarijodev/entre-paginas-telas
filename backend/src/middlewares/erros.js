@@ -1,5 +1,6 @@
 // Tratamento central de erros: toda resposta de erro sai no formato
 // { "erro": "mensagem", "detalhes": [...] } (RNF06).
+const { Prisma } = require('@prisma/client');
 const AppError = require('../utils/AppError');
 
 function rotaNaoEncontrada(req, res) {
@@ -19,26 +20,26 @@ function tratarErros(err, req, res, next) {
     return res.status(400).json({ erro: 'O corpo da requisição não é um JSON válido.' });
   }
 
-  // Erros vindos do banco
-  switch (err.errno) {
-    case 1452: // chave estrangeira inexistente
-      return res.status(400).json({
-        erro: 'Referência inválida: algum item informado (gênero, obra etc.) não existe.',
-      });
-    case 1451: // tentando apagar algo que ainda está em uso
-      return res.status(409).json({ erro: 'Este registro está em uso e não pode ser excluído.' });
-    case 1062: // UNIQUE
-      return res.status(409).json({ erro: 'Já existe um registro com esses dados.' });
-    case 4025: // CHECK no MariaDB
-    case 3819: // CHECK no MySQL
-      return res.status(400).json({
-        erro: 'Os dados não respeitam uma regra do sistema.',
-        detalhes: [err.sqlMessage],
-      });
-    case 1644: // SIGNAL disparado por trigger
-      return res.status(400).json({ erro: err.sqlMessage });
-    default:
-      break;
+  // Erros conhecidos do banco, vindos do Prisma
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    switch (err.code) {
+      case 'P2002': // valor repetido (UNIQUE)
+        return res.status(409).json({ erro: 'Já existe um registro com esses dados.' });
+      case 'P2003': // chave estrangeira: o item ligado não existe ou ainda está em uso
+        return res.status(400).json({
+          erro: 'Referência inválida: algum item informado (gênero, obra etc.) não existe ou está em uso.',
+        });
+      case 'P2025': // registro não encontrado
+        return res.status(404).json({ erro: 'Registro não encontrado.' });
+      default:
+        break;
+    }
+  }
+
+  // Banco desligado ou inacessível
+  if (err instanceof Prisma.PrismaClientInitializationError) {
+    console.error(err);
+    return res.status(503).json({ erro: 'Não foi possível conectar ao banco de dados.' });
   }
 
   console.error(err);

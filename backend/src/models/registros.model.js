@@ -1,67 +1,88 @@
-const pool = require('../config/db');
+const prisma = require('../config/prisma');
+const { dataHora } = require('../utils/datas');
+
+// Só estes campos vão para o front
+const CAMPOS = {
+  id_registro: true,
+  tipo_registro: true,
+  conteudo: true,
+  referencia: true,
+  data_registro: true,
+};
+
+// A data vem do Prisma como objeto Date; o front espera texto
+function formatar(registro) {
+  return { ...registro, data_registro: dataHora(registro.data_registro) };
+}
 
 // Busca um registro, desde que a obra dele não esteja na lixeira
 async function buscarPorId(idRegistro) {
-  const [linhas] = await pool.query(
-    `SELECT r.id_registro, r.tipo_registro, r.conteudo, r.referencia, r.data_registro
-     FROM registros_diario r
-     JOIN acompanhamentos a ON a.id_acompanhamento = r.id_acompanhamento
-     JOIN obras o ON o.id_obra = a.id_obra
-     WHERE r.id_registro = ? AND o.excluido_em IS NULL`,
-    [idRegistro]
-  );
-  return linhas[0] ?? null;
+  const registro = await prisma.registroDiario.findFirst({
+    where: { id_registro: idRegistro, acompanhamento: { obra: { excluido_em: null } } },
+    select: CAMPOS,
+  });
+  return registro ? formatar(registro) : null;
 }
 
 // Registros de uma obra, do mais recente para o mais antigo (RN07)
 async function listarPorObra(idObra) {
-  const [linhas] = await pool.query(
-    `SELECT r.id_registro, r.tipo_registro, r.conteudo, r.referencia, r.data_registro
-     FROM registros_diario r
-     JOIN acompanhamentos a ON a.id_acompanhamento = r.id_acompanhamento
-     WHERE a.id_obra = ?
-     ORDER BY r.data_registro DESC, r.id_registro DESC`,
-    [idObra]
-  );
-  return linhas;
+  const acompanhamento = await prisma.acompanhamento.findFirst({
+    where: { id_obra: idObra },
+    select: { id_acompanhamento: true },
+  });
+  if (!acompanhamento) return [];
+
+  const registros = await prisma.registroDiario.findMany({
+    where: { id_acompanhamento: acompanhamento.id_acompanhamento },
+    select: CAMPOS,
+    orderBy: [{ data_registro: 'desc' }, { id_registro: 'desc' }],
+  });
+
+  return registros.map((registro) => formatar(registro));
 }
 
 // Cria um registro na obra. Devolve null se a obra não existir ou estiver na lixeira.
 async function criar(idObra, dados) {
-  const [acompanhamento] = await pool.query(
-    `SELECT a.id_acompanhamento
-     FROM acompanhamentos a
-     JOIN obras o ON o.id_obra = a.id_obra
-     WHERE a.id_obra = ? AND o.excluido_em IS NULL`,
-    [idObra]
-  );
-  if (acompanhamento.length === 0) return null;
+  const acompanhamento = await prisma.acompanhamento.findFirst({
+    where: { id_obra: idObra, obra: { excluido_em: null } },
+    select: { id_acompanhamento: true },
+  });
+  if (!acompanhamento) return null;
 
-  const [resultado] = await pool.query(
-    `INSERT INTO registros_diario (id_acompanhamento, tipo_registro, conteudo, referencia)
-     VALUES (?, ?, ?, ?)`,
-    [acompanhamento[0].id_acompanhamento, dados.tipo_registro, dados.conteudo, dados.referencia]
-  );
-  return buscarPorId(resultado.insertId);
+  const registro = await prisma.registroDiario.create({
+    data: {
+      id_acompanhamento: acompanhamento.id_acompanhamento,
+      tipo_registro: dados.tipo_registro,
+      conteudo: dados.conteudo,
+      referencia: dados.referencia,
+    },
+    select: CAMPOS,
+  });
+  return formatar(registro);
 }
 
 // Edita tipo, texto e referência. A data de criação NÃO muda. Devolve null se não achar.
 async function atualizar(idRegistro, dados) {
   if (!(await buscarPorId(idRegistro))) return null;
 
-  await pool.query(
-    'UPDATE registros_diario SET tipo_registro = ?, conteudo = ?, referencia = ? WHERE id_registro = ?',
-    [dados.tipo_registro, dados.conteudo, dados.referencia, idRegistro]
-  );
-  return buscarPorId(idRegistro);
+  const registro = await prisma.registroDiario.update({
+    where: { id_registro: idRegistro },
+    data: {
+      tipo_registro: dados.tipo_registro,
+      conteudo: dados.conteudo,
+      referencia: dados.referencia,
+    },
+    select: CAMPOS,
+  });
+  return formatar(registro);
 }
 
 // Exclui o registro. Devolve false se não achar.
 async function excluir(idRegistro) {
-  if (!(await buscarPorId(idRegistro))) return false;
-
-  await pool.query('DELETE FROM registros_diario WHERE id_registro = ?', [idRegistro]);
-  return true;
+  const resultado = await prisma.registroDiario.deleteMany({
+    where: { id_registro: idRegistro, acompanhamento: { obra: { excluido_em: null } } },
+  });
+  return resultado.count > 0;
 }
 
 module.exports = { buscarPorId, listarPorObra, criar, atualizar, excluir };
