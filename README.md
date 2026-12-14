@@ -27,6 +27,24 @@ Projeto pessoal do curso de Desenvolvimento de Sistemas, por Julia.
 - Favoritas, independentes da avaliação
 - Lixeira: restaurar ou excluir definitivamente; exclusão automática após 30 dias
 
+## Telas
+
+**Início:** totais por tipo e status e os registros mais recentes do diário.
+
+![Início](docs/imagens/inicio.png)
+
+**Biblioteca:** busca, filtros e ordenação.
+
+![Biblioteca](docs/imagens/biblioteca.png)
+
+**Obra:** acompanhamento, avaliação e diário da obra.
+
+![Obra](docs/imagens/obra.png)
+
+**No celular:** o layout se adapta a telas pequenas.
+
+![Biblioteca no celular](docs/imagens/celular.png)
+
 ## Como rodar
 
 **Pré-requisitos:** Node.js 18 ou superior e um MySQL/MariaDB ligado (no XAMPP, ligue o módulo MySQL).
